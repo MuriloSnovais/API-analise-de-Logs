@@ -13,6 +13,6 @@ try:
         model="gemini-3.6-flash",
         contents="Respond only with: OK"
     )
-    print("Sucess! Response from AI:", response.text)
+    print("Sucess! Response from fAI:", response.text)
 except Exception as e:
     print("Error returned by Google API:", type(e).__name__, "-", e)

@@ -1,0 +1,98 @@
+name: log-analyzer
+
+services:
+  api:
+    build: .
+    image: log-analyzer-api:1.0.0
+    container_name: loganalyzer-api
+    restart: unless-stopped
+    environment:
+      GEMINI_API_KEY: "${GEMINI_API_KEY:-}"
+      GEMINI_MODEL: "${GEMINI_MODEL:-gemini-3.6-flash}"
+    ports:
+      - "127.0.0.1:8000:8000"
+    mem_limit: 256m # limite real: é ele que permite o alerta de memória alta
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2)"]
+      interval: 15s
+      timeout: 3s
+      retries: 3
+      start_period: 10s
+    networks:
+      - observability
+
+  prometheus:
+    image: prom/prometheus:v3.16.0
+    container_name: loganalyzer-prometheus
+    restart: unless-stopped
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=7d
+    ports:
+      - "127.0.0.1:9090:9090"
+    volumes:
+      # ":z" ajusta o rótulo SELinux (Fedora/Nobara); sem ele o contêiner não lê o arquivo
+      - ./monitoring/prometheus:/etc/prometheus:ro,z
+      - prometheus_data:/prometheus
+    networks:
+      - observability
+
+  grafana:
+    image: grafana/grafana:13.3.2
+    container_name: loganalyzer-grafana
+    restart: unless-stopped
+    depends_on:
+      - prometheus
+    environment:
+      GF_SECURITY_ADMIN_USER: "${GF_ADMIN_USER:-admin}"
+      GF_SECURITY_ADMIN_PASSWORD: "${GF_ADMIN_PASSWORD:-admin}"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro,z
+    networks:
+      - observability
+
+  cadvisor:
+    image: ghcr.io/google/cadvisor:v0.61.1
+    container_name: loganalyzer-cadvisor
+    restart: unless-stopped
+    privileged: true # precisa ler cgroups do host; no Fedora/SELinux sem isso o acesso é negado
+    devices:
+      - /dev/kmsg
+    command:
+      - --docker_only=true
+      - --housekeeping_interval=15s
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /sys:/sys:ro
+      - /var/lib/docker/:/var/lib/docker:ro
+      - /dev/disk/:/dev/disk:ro
+    networks:
+      - observability
+
+  node-exporter:
+    image: prom/node-exporter:v1.12.1
+    container_name: loganalyzer-node-exporter
+    restart: unless-stopped
+    command:
+      - --path.rootfs=/host
+    pid: host
+    security_opt:
+      - label=disable # SELinux bloquearia a montagem de "/" do host; só este contêiner é exceção
+    volumes:
+      - /:/host:ro,rslave
+    networks:
+      - observability
+
+volumes:
+  prometheus_data:
+  grafana_data:
+
+networks:
+  observability:
+    driver: bridge

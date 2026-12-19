@@ -6,12 +6,14 @@ load_dotenv()
 from fastapi import FastAPI, Query
 from pydantic import BaseModel, field_validator
 
+from app.observability import ANOMALIES_DETECTED, LOGS_INGESTED, setup_observability
 from app.services import analyze_logs_with_ai, suspect_logs
 
 app = FastAPI(
     title="API de Análise de Logs",
     description="Marca como suspeito o IP com 5 ou mais falhas de login.",
 )
+setup_observability(app)
 
 
 class LogBase(BaseModel):
@@ -40,10 +42,17 @@ def health():
     return {"status": "API online"}
 
 
+@app.get("/health")
+def health_check():
+    return {"status": "ok"}
+
+
 @app.post("/analise")
 @app.post("/analyse")
 def take_log(data: list[LogBase], with_ai: bool = Query(False)):
     suspects = suspect_logs(data)
+    LOGS_INGESTED.inc(len(data))
+    ANOMALIES_DETECTED.inc(len(suspects))
     if not with_ai:
         return suspects
     return {"suspects": suspects, "ai": analyze_logs_with_ai(suspects)}

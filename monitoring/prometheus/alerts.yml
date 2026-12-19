@@ -1,0 +1,49 @@
+groups:
+  - name: api
+    rules:
+      - alert: ApiDown
+        expr: up{job="api"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "API fora do ar"
+          description: "O Prometheus não consegue coletar /metrics de {{ $labels.instance }} há mais de 1 minuto."
+
+      - alert: ApiHighErrorRate
+        expr: |
+          sum(rate(http_requests_total{job="api", status=~"5.."}[5m]))
+            /
+          sum(rate(http_requests_total{job="api"}[5m])) > 0.05
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Taxa de erros 5xx alta na API"
+          description: "{{ $value | humanizePercentage }} das requisições estão falhando com 5xx (limite: 5%)."
+
+      - alert: ApiHighLatencyP95
+        expr: |
+          histogram_quantile(0.95,
+            sum by (le) (rate(http_request_duration_seconds_bucket{job="api"}[5m]))
+          ) > 1
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Latência p95 da API acima de 1s"
+          description: "O p95 das requisições está em {{ $value | humanizeDuration }} (limite: 1s)."
+
+  - name: containers
+    rules:
+      - alert: ContainerMemoryHigh
+        expr: |
+          container_memory_working_set_bytes{name!=""}
+            / on (name) (container_spec_memory_limit_bytes{name!=""} > 0)
+          > 0.8
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Memória alta no contêiner {{ $labels.name }}"
+          description: "O contêiner {{ $labels.name }} usa {{ $value | humanizePercentage }} do limite de memória (limite do alerta: 80%)."
