@@ -6,6 +6,7 @@ load_dotenv()
 from fastapi import FastAPI, Query
 from pydantic import BaseModel, field_validator
 
+from app.chaos import setup_fault_injection
 from app.observability import ANOMALIES_DETECTED, LOGS_INGESTED, setup_observability
 from app.services import analyze_logs_with_ai, suspect_logs
 
@@ -13,6 +14,9 @@ app = FastAPI(
     title="API de Análise de Logs",
     description="Marca como suspeito o IP com 5 ou mais falhas de login.",
 )
+# A ordem importa: o último middleware registrado é o mais externo.
+# As métricas ficam por fora para enxergar o atraso e o 500 injetados.
+setup_fault_injection(app)
 setup_observability(app)
 
 
