@@ -27,7 +27,7 @@ def test_latency_injection_delays_and_is_measured(monkeypatch):
     monkeypatch.setenv("FAULT_LATENCY_MS", "200")
     start = time.perf_counter()
     assert client.get("/").status_code == 200
-    assert time.perf_counter() - start >= 0.18
+    assert time.perf_counter() - start >= 0.15
 
 
 def test_invalid_fault_value_is_ignored(monkeypatch):

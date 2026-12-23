@@ -1,0 +1,36 @@
+# Ajustes para Docker Desktop no Windows (backend WSL2).
+# Por eu usar linux tentei este meio para conseguir rodar no windows nao consegui testar
+# Uso:
+#   docker compose -f docker-compose.yml -f docker-compose.windows.yml up -d --build
+# ou, uma vez só, no seu .env (separador ";" no Windows):
+#   COMPOSE_FILE=docker-compose.yml;docker-compose.windows.yml
+#
+# O que muda em relação ao docker-compose.yml (pensado para Linux):
+#  - Sem ":z" nos volumes: é o rótulo do SELinux, que não existe no Windows.
+#  - cAdvisor e node-exporter ficam desligados: dependem do kernel e dos diretórios
+#    de um Linux de verdade e não funcionam de forma confiável no Docker Desktop.
+#  - O Prometheus usa prometheus.windows.yml, sem esses dois alvos (evita "DOWN" em /targets).
+#
+# Consequência: os painéis "CPU/Memória por contêiner" ficam sem dados e o alerta
+# ContainerMemoryHigh não dispara. Os outros 3 alertas funcionam normalmente.
+
+services:
+  prometheus:
+    command:
+      - --config.file=/etc/prometheus/prometheus.windows.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=7d
+    volumes:
+      - ./monitoring/prometheus:/etc/prometheus:ro
+      - prometheus_data:/prometheus
+
+  grafana:
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+
+  cadvisor:
+    profiles: ["linux-only"]
+
+  node-exporter:
+    profiles: ["linux-only"]

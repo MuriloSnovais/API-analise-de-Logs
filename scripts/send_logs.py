@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Envia cenários de logs de login para a API e confere o resultado.
 
 Só usa a biblioteca padrão do Python (não precisa instalar nada).
@@ -165,7 +164,7 @@ def run_load(base_url: str, seconds: int, rps: float, workers: int) -> int:
 def main() -> int:
     parser = argparse.ArgumentParser(description="Envia cenários de logs para a API.")
     parser.add_argument("command", choices=[*SCENARIOS, "load"])
-    parser.add_argument("--url", default="http://localhost:8000")
+    parser.add_argument("--url", default="http://127.0.0.1:8000")
     parser.add_argument("--ai", action="store_true", help="usa ?with_ai=true")
     parser.add_argument("--seconds", type=int, default=180)
     parser.add_argument("--rps", type=float, default=3)
